@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Product Categorizer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .upload-form {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .results {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #fff;
+            padding: 15px;
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #f8f9fa;
+        }
+        .confidence {
+            font-family: monospace;
+        }
+        .confidence-high { color: #28a745; }
+        .confidence-medium { color: #ffc107; }
+        .confidence-low { color: #dc3545; }
+        .distribution {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .category-stat {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>Product Categorizer</h1>
+    
+    <div class="upload-form">
+        <h2>Upload CSV</h2>
+        <p>File must have columns: name, description, price, stock</p>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="file" name="file" accept=".csv" required>
+            <button type="submit">Process CSV</button>
+        </form>
+    </div>
+
+    {% if results %}
+    <div class="results">
+        <h2>Results</h2>
+        
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-label">Total Processed</div>
+                <div class="stat-value">{{ results.summary.total_processed }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Successful</div>
+                <div class="stat-value">{{ results.summary.successful }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Failed</div>
+                <div class="stat-value">{{ results.summary.failed }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Flagged for Review</div>
+                <div class="stat-value">{{ results.summary.flagged_for_review }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Processing Time</div>
+                <div class="stat-value">{{ results.summary.processing_time }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">API Cost</div>
+                <div class="stat-value">{{ results.summary.api_cost_estimate }}</div>
+            </div>
+        </div>
+
+        <h3>Category Distribution</h3>
+        <div class="distribution">
+            {% for category, count in results.category_distribution.items %}
+            {% if count > 0 %}
+            <div class="category-stat">
+                <strong>{{ category }}</strong>
+                <div>{{ count }}</div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        <h3>Products</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Confidence</th>
+                    <th>Method</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in results.items %}
+                <tr>
+                    <td>{{ item.product }}</td>
+                    <td>{{ item.category }}</td>
+                    <td class="confidence {% if item.confidence >= 0.8 %}confidence-high{% elif item.confidence >= 0.7 %}confidence-medium{% else %}confidence-low{% endif %}">
+                        {{ item.confidence|floatformat:2 }}
+                    </td>
+                    <td>{% if item.fallback_used %}Fallback{% else %}AI{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if results.failures %}
+        <h3>Failures</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for failure in results.failures %}
+                <tr>
+                    <td>{{ failure.product }}</td>
+                    <td>{{ failure.reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+    {% endif %}
+</body>
+</html>
